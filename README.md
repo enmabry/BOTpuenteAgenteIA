@@ -13,7 +13,7 @@ Bot privado de Telegram en Python para enviar instrucciones desde tu teléfono a
 - **Animación de espera detallada**: `ChatAction.TYPING` + tarjeta sobria cada 4 s con tiempo, paso, contador de ops, acción actual y últimas acciones completadas; timeout por defecto de **45 minutos** (`TIMEOUT_SEC=2700`).
 - **Anti-reposo inteligente (`/awake`)**: bloqueo `systemd-inhibit` (`idle:sleep` por defecto) respaldado por pipe — puedes bloquear pantalla (`Super+L`) y seguir operando desde el móvil.
 - **Formateador Markdown → Telegram HTML + política de alta señal**: convierte encabezados, negritas, cursivas, listas, checkboxes, citas, tablas, enlaces (`file://` → `<code>`) y bloques de código; si supera ~3500 caracteres adjunta `talos_output.txt` y deja solo el cierre esencial en el chat.
-- **Perfil editable en caliente ([PERSONA.md](file:///home/bry/Documentos/Repositorios/BOTpuenteAgenteIA/PERSONA.md))**: contrato de tono y criterio inyectado en hilos nuevos (`/persona on|off`).
+- **Identidad nativa de Talos ([agents/talos/agent.md](file:///home/bry/Documentos/Repositorios/BOTpuenteAgenteIA/agents/talos/agent.md))**: agente custom global de `agy` (`--agent talos`, enlazado en `~/.gemini/config/agents/talos/agent.md`) usable tanto desde Telegram como directamente en Warp (`agy --agent talos` o `/agents`), más avatar propio en [assets/talos-avatar.jpg](file:///home/bry/Documentos/Repositorios/BOTpuenteAgenteIA/assets/talos-avatar.jpg) (`/persona on|off` alterna entre `talos` y el agente por defecto).
 
 ---
 

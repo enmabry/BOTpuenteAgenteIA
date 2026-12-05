@@ -38,6 +38,7 @@ class TestAgyBridgeHelpers(unittest.TestCase):
             yolo_mode=True,
             mode="auto",
             model="gemini-4-neon-high",
+            agent="talos",
             resume=True,
             conversation_id="abc-123",
             timeout_sec=120,
@@ -57,10 +58,21 @@ class TestAgyBridgeHelpers(unittest.TestCase):
                 "auto",
                 "--model",
                 "gemini-4-neon-high",
+                "--agent",
+                "talos",
                 "--conversation",
                 "abc-123",
             ],
         )
+
+    def test_agent_is_installed_checks_custom_agent_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertFalse(agy_bridge.agent_is_installed("talos", config_root=root))
+            (root / "talos").mkdir()
+            (root / "talos" / "agent.md").write_text("---\nname: talos\n---\n", encoding="utf-8")
+            self.assertTrue(agy_bridge.agent_is_installed("talos", config_root=root))
+            self.assertFalse(agy_bridge.agent_is_installed("", config_root=root))
 
     def test_build_agy_cmd_resume_without_id_uses_continue(self) -> None:
         cmd = agy_bridge.build_agy_cmd(

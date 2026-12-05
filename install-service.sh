@@ -70,8 +70,14 @@ fi
 mkdir -p "$HOME/.local/bin"
 ln -sfn "$SCRIPT_DIR/talos_cli.py" "$HOME/.local/bin/talos"
 
+if [[ -f "$SCRIPT_DIR/agents/talos/agent.md" ]]; then
+  mkdir -p "$HOME/.gemini/config/agents/talos"
+  ln -sfn "$SCRIPT_DIR/agents/talos/agent.md" "$HOME/.gemini/config/agents/talos/agent.md"
+fi
+
 echo ""
 echo "✅ Servicio instalado y en marcha ($SERVICE_NAME)."
+echo "   Agente agy:     agy --agent talos (instalado en ~/.gemini/config/agents/talos/agent.md)"
 echo "   CLI en Warp:    talos  |  talos diff  |  talos status  |  talos watch"
 echo "   Ver estado:     ./install-service.sh --status"
 echo "   Ver logs vivo:  journalctl --user -u $SERVICE_NAME -f"

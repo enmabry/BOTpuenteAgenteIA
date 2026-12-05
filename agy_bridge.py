@@ -240,6 +240,15 @@ def resolve_target_dir(current_dir: Path, raw_path: str) -> Path:
     return target.resolve()
 
 
+def agent_is_installed(agent_name: str | None, config_root: Path | None = None) -> bool:
+    """Return True if a global Antigravity CLI custom agent definition exists."""
+    if not agent_name or not agent_name.strip():
+        return False
+    name = agent_name.strip()
+    root = config_root if config_root is not None else (Path.home() / ".gemini" / "config" / "agents")
+    return (root / name / "agent.md").is_file() or (root / f"{name}.md").is_file()
+
+
 def build_agy_cmd(
     executable: str,
     prompt: str,
@@ -247,6 +256,7 @@ def build_agy_cmd(
     yolo_mode: bool = False,
     mode: str | None = None,
     model: str | None = None,
+    agent: str | None = None,
     resume: bool = False,
     conversation_id: str | None = None,
     timeout_sec: int = DEFAULT_TIMEOUT_SEC,
@@ -261,6 +271,8 @@ def build_agy_cmd(
         args.extend(["--mode", mode])
     if model:
         args.extend(["--model", model])
+    if agent:
+        args.extend(["--agent", agent])
     if resume:
         if conversation_id:
             args.extend(["--conversation", conversation_id])

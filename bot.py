@@ -33,6 +33,7 @@ from agy_bridge import (
     VALID_MODES,
     AgyResult,
     StreamState,
+    agent_is_installed,
     build_agy_cmd,
     build_anchored_prompt,
     clean_console_text,
@@ -117,6 +118,7 @@ class BotConfig:
     state_file: Path
     history_db: Path
     active_run_file: Path = field(default_factory=lambda: BASE_DIR / "active_run.json")
+    agy_agent: str | None = "talos"
 
 
 @dataclass
@@ -265,6 +267,13 @@ def load_config() -> BotConfig:
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
 
+    raw_agent = os.getenv("AGY_AGENT")
+    if raw_agent is None:
+        agy_agent: str | None = "talos"
+    else:
+        cleaned_agent = raw_agent.strip()
+        agy_agent = None if cleaned_agent.lower() in {"", "none", "off", "default"} else cleaned_agent
+
     persona_file = _resolve_persona_path(os.getenv("TALOS_PERSONA_FILE"))
     persona_enabled = _parse_bool(os.getenv("TALOS_PERSONA_ENABLED"), default=True)
     state_file = _resolve_repo_relative_path(os.getenv("STATE_FILE"), "state.json")
@@ -290,6 +299,7 @@ def load_config() -> BotConfig:
         state_file=state_file,
         history_db=history_db,
         active_run_file=active_run_file,
+        agy_agent=agy_agent,
     )
 
 
@@ -407,8 +417,14 @@ def _build_panel_card_html(
     timeout_text = format_duration(config.timeout_sec) if config.timeout_sec > 0 else "sin límite"
     conv_id = state.current_conversation_id()
     conv_text = conv_id[:8] if conv_id else "—"
-    has_persona = bool(load_persona_text(config.persona_file))
-    persona_text = "ON" if (state.persona_enabled and has_persona) else "OFF"
+    native_agent = config.agy_agent if (state.persona_enabled and agent_is_installed(config.agy_agent)) else None
+    has_persona = bool(native_agent or load_persona_text(config.persona_file))
+    if not (state.persona_enabled and has_persona):
+        identity_text = "persona OFF"
+    elif native_agent:
+        identity_text = f"agente {native_agent}"
+    else:
+        identity_text = "persona ON"
     awake_text = state.power_guard.current_what or "OFF"
     power_text = read_power_status().format_short()
 
@@ -419,7 +435,7 @@ def _build_panel_card_html(
             f"GIT    {git_info.summary}",
             f"MODE   {perm_text} · {mode_text} · {busy_text}",
             f"MODEL  {model_text} · {timeout_text}",
-            f"HILO   {conv_text} · persona {persona_text}",
+            f"HILO   {conv_text} · {identity_text}",
             f"PWR    {awake_text} · {power_text}",
         ]
     )
@@ -836,14 +852,16 @@ async def execute_agy_prompt(
     git_before = await asyncio.to_thread(get_git_info, workdir)
     branch_label = git_before.branch if git_before.is_repo else "sin git"
 
-    persona_text = load_persona_text(config.persona_file) if (not resume and state.persona_enabled) else None
+    native_agent = config.agy_agent if (state.persona_enabled and agent_is_installed(config.agy_agent)) else None
+    use_prompt_persona = (not resume) and state.persona_enabled and (native_agent is None)
+    persona_text = load_persona_text(config.persona_file) if use_prompt_persona else None
     effective_prompt = build_anchored_prompt(
         prompt,
         node_name=config.node_name,
         cwd=workdir,
         git_summary=git_before.summary,
         persona_text=persona_text,
-        include_persona=(not resume and state.persona_enabled),
+        include_persona=use_prompt_persona,
     )
 
     cmd = build_agy_cmd(
@@ -852,16 +870,18 @@ async def execute_agy_prompt(
         yolo_mode=state.yolo_mode,
         mode=state.agy_mode,
         model=state.agy_model,
+        agent=native_agent,
         resume=resume,
         conversation_id=conv_id,
         timeout_sec=config.timeout_sec,
     )
 
     logger.info(
-        "Iniciando tarea | node=%s | repo=%s | git=%s | resume=%s | mode=%s | timeout=%ss",
+        "Iniciando tarea | node=%s | repo=%s | git=%s | agent=%s | resume=%s | mode=%s | timeout=%ss",
         config.node_name,
         workdir.name,
         git_before.summary,
+        native_agent or "default",
         resume,
         mode_badge,
         config.timeout_sec,
@@ -1356,31 +1376,36 @@ async def cmd_persona(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         return
     config = _get_config(context)
     state = _get_state(context)
-    file_label = str(config.persona_file.name) if config.persona_file else "(sin archivo)"
+    has_native = agent_is_installed(config.agy_agent)
     has_text = bool(load_persona_text(config.persona_file))
+    source_label = (
+        f"--agent {config.agy_agent}"
+        if has_native and config.agy_agent
+        else (config.persona_file.name if config.persona_file else "(sin perfil)")
+    )
 
     if not context.args:
-        status = "ON" if (state.persona_enabled and has_text) else "OFF"
+        status = "ON" if (state.persona_enabled and (has_native or has_text)) else "OFF"
         await reply_html_safe(
             update.message,
-            f"Persona: <b>{status}</b> (<code>{html.escape(file_label, quote=False)}</code>)\n"
+            f"Identidad: <b>{status}</b> (<code>{html.escape(source_label, quote=False)}</code>)\n"
             "Uso: <code>/persona on</code> · <code>/persona off</code>",
         )
         return
 
     arg = context.args[0].strip().lower()
     if arg in {"on", "1", "true"}:
-        if not has_text:
+        if not (has_native or has_text):
             await reply_html_safe(
                 update.message,
-                f"× No hay contenido en <code>{html.escape(file_label, quote=False)}</code>.",
+                f"× No hay agente ni archivo de perfil disponible (<code>{html.escape(source_label, quote=False)}</code>).",
             )
             return
         state.persona_enabled = True
         persist_state(context)
         await reply_html_safe(
             update.message,
-            f"Persona <b>ON</b> (<code>{html.escape(file_label, quote=False)}</code>).",
+            f"Identidad <b>ON</b> (<code>{html.escape(source_label, quote=False)}</code>).",
         )
         await refresh_saved_panel(context)
         return
@@ -1388,7 +1413,7 @@ async def cmd_persona(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     if arg in {"off", "0", "false"}:
         state.persona_enabled = False
         persist_state(context)
-        await reply_html_safe(update.message, "Persona <b>OFF</b>.")
+        await reply_html_safe(update.message, "Identidad <b>OFF</b> (usará el agente por defecto de agy).")
         await refresh_saved_panel(context)
         return
 

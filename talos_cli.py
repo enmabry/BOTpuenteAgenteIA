@@ -15,7 +15,7 @@ BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from agy_bridge import format_duration, resolve_agy_binary
+from agy_bridge import agent_is_installed, format_duration, resolve_agy_binary
 from power_guard import read_power_status
 from state_store import (
     ActiveRun,
@@ -388,8 +388,14 @@ def cmd_open(run_id: int | None = None, force: bool = False) -> int:
         return 2
 
     agy_bin = resolve_agy_binary(env.get("AGY_BIN"))
+    configured_agent = (env.get("AGY_AGENT") or "talos").strip()
+    native_agent = (
+        configured_agent
+        if configured_agent.lower() not in {"", "none", "off", "default"} and agent_is_installed(configured_agent)
+        else None
+    )
     git_info = get_git_info(target_dir)
-    hilo_str = conv_id[:8] if conv_id else "nueva sesión"
+    hilo_str = conv_id[:8] if conv_id else (f"nueva sesión ({native_agent})" if native_agent else "nueva sesión")
     print(
         style("▸ TALOS // HANDOFF  ", C_BRONZE, BOLD)
         + style(format_short_path(target_dir), C_INK, BOLD)
@@ -400,7 +406,12 @@ def cmd_open(run_id: int | None = None, force: bool = False) -> int:
     print(style("  dentro de agy: /diff (cambios) · /rewind (deshacer) · /exit (salir)", C_ASH))
 
     os.chdir(target_dir)
-    argv = [agy_bin, "--conversation", conv_id] if conv_id else [agy_bin]
+    if conv_id:
+        argv = [agy_bin, "--conversation", conv_id]
+    elif native_agent:
+        argv = [agy_bin, "--agent", native_agent]
+    else:
+        argv = [agy_bin]
     os.execv(agy_bin, argv)
     return 0
 
