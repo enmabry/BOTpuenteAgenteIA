@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+state.json
+state.json.tmp*
+active_run.json
+active_run.json.tmp*
+talos.db
+talos.db-wal
+talos.db-shm

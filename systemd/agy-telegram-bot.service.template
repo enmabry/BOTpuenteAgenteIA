@@ -1,0 +1,30 @@
+# Plantilla para ejecutar el bot en segundo plano con systemd --user.
+# Puedes instalarlo automaticamente con: ./install-service.sh
+#
+# Instalacion manual:
+#   mkdir -p ~/.config/systemd/user
+#   cp systemd/agy-telegram-bot.service.template ~/.config/systemd/user/agy-telegram-bot.service
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now agy-telegram-bot.service
+#   loginctl enable-linger "$USER"
+#
+# Logs en vivo:
+#   journalctl --user -u agy-telegram-bot.service -f
+
+[Unit]
+Description=Puente Telegram para Antigravity CLI (agy)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/bry/Documentos/Repositorios/BOTpuenteAgenteIA
+Environment="PYTHONUNBUFFERED=1"
+Environment="PATH=/home/bry/.local/bin:/usr/local/bin:/usr/bin:/bin"
+ExecStart=/home/bry/Documentos/Repositorios/BOTpuenteAgenteIA/.venv/bin/python /home/bry/Documentos/Repositorios/BOTpuenteAgenteIA/bot.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target
